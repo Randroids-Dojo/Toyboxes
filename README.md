@@ -1,12 +1,12 @@
 # Toyboxes
 
-A playful town in the browser. Walk around, ride a scooter, drive a go-kart, kick a ball into a goal, and visit the SpaceChakra and VibeCoded Games arcades. Claim a house as your own room, fill it with toys, and write the games you want in its sketchbook. The creator reads those pages, builds the games, and puts them back in your room for everyone to play.
+A playful town in the browser. Walk around, ride a scooter, drive a go-kart, kick a ball into a goal, and visit the SpaceChakra, VibeCoded Games and Keepsies arcades. Claim a house as your own room, fill it with toys, and write the games you want in its sketchbook. The creator reads those pages, builds the games, and puts them back in your room for everyone to play.
 
 Play at **https://toyboxes.games**. Works with touch, keyboard and mouse, controllers, and TV remotes.
 
 ## What's in the first release
 
-- **The town:** a round plaza with a clock tower that tells the town's time, a ring road for the vehicles, twelve claimable houses, and entrances to SpaceChakra Arcade and VibeCoded Games.
+- **The town:** a round plaza with a clock tower that tells the town's time, a ring road for the vehicles, twelve claimable houses, and entrances to SpaceChakra Arcade, VibeCoded Games and Keepsies.
 - **Day and night:** a 24-minute cycle from the wall clock, so every visitor sees the same sky. Street lamps, porch lights and lit signs keep entrances readable at night. Settings can pin it to day, sunset or night.
 - **Toys:** soccer balls, positionable goals that detect goals, bowling pins that topple each other, cones, toy blocks, and targets with a bullseye. Kicks and collisions are simulated locally, so nobody's kick changes the shared layout.
 - **Rooms:** claim an available house with a remembered nickname and a four-digit PIN (entered twice). Anyone can visit any room; the PIN only guards changes. Inside are a sketchbook, a toy chest for arranging toys and painting the room, and whatever the creator has published.

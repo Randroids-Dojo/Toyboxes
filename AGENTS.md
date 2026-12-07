@@ -4,7 +4,7 @@ Rules for any coding agent working in Toyboxes.
 
 ## Product
 
-A 3D town in the browser. Visitors walk, ride a scooter or go-kart, kick a ball around, visit the SpaceChakra and VibeCoded Games arcades, and claim a house as their own room. Owners arrange toys in their room and write game ideas in its sketchbook. The creator reads those pages in `/admin` and publishes game cabinets and inner areas back into the room. The design document is the Toyboxes GDD (Google Doc); `docs/ACCEPTANCE.md` tracks its release checks.
+A 3D town in the browser. Visitors walk, ride a scooter or go-kart, kick a ball around, visit the SpaceChakra, VibeCoded Games and Keepsies arcades, and claim a house as their own room. Owners arrange toys in their room and write game ideas in its sketchbook. The creator reads those pages in `/admin` and publishes game cabinets and inner areas back into the room. The design document is the Toyboxes GDD (Google Doc); `docs/ACCEPTANCE.md` tracks its release checks.
 
 ## Rules
 

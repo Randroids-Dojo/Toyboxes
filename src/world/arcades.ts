@@ -1,8 +1,9 @@
-// The two arcades on the ring road, each built as a landmark rather than a
-// shop front. SpaceChakra is a lotus observatory: ivory petals open around a
+// The arcades on the ring road. SpaceChakra and VibeCoded are built as
+// landmarks rather than shop fronts; Keepsies is a small card stall. SpaceChakra is a lotus observatory: ivory petals open around a
 // moon gate, and seven chakra rings orbit a spine up to a crystal. VibeCoded
 // Games is the Stack: slabs shifted like indented lines of code, glowing
-// code screens, an angle-bracket portal and a blinking cursor on top.
+// code screens, an angle-bracket portal and a blinking cursor on top. Keepsies
+// is a cream pavilion with a card for a door and a hand of cards on the roof.
 //
 // Local space: the building faces +z, towards the plaza.
 
@@ -19,6 +20,8 @@ export interface ArcadeBuild {
   colliders: LocalCollider[];
   /** Brightness by time of day is handled in animate(). */
   animate(t: number, night: number): void;
+  /** How far in front of the building's centre its entrance is, towards the plaza. 5.8 when not given. */
+  doorDistance?: number;
 }
 
 /** Turns local colliders into world ones for a building at (px, pz) turned by `rot` about y. */
@@ -404,6 +407,103 @@ export function vibeCoded(): ArcadeBuild {
       for (const m of screenMats) m.emissiveIntensity = 0.5 + night * 0.9;
       lobbyGlass.emissiveIntensity = 0.3 + night * 0.5;
       cursor.visible = t % 1.1 < 0.6;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Keepsies: the card stall
+
+/** A playing card face: cream with a coloured border and a simple suit mark, for the fanned hand on the roof. */
+function cardTexture(edge: string, mark: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 180;
+  const g = c.getContext('2d')!;
+  g.fillStyle = edge;
+  g.beginPath();
+  g.roundRect(0, 0, 128, 180, 14);
+  g.fill();
+  g.fillStyle = '#fff6ea';
+  g.beginPath();
+  g.roundRect(9, 9, 110, 162, 9);
+  g.fill();
+  g.fillStyle = mark;
+  g.beginPath();
+  g.arc(64, 90, 26, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff6ea';
+  g.beginPath();
+  g.arc(64, 90, 11, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/**
+ * A small cream pavilion with pink trim, a card-shaped doorway and a hand of
+ * three big cards fanned on the roof. Smaller than the other two so it fits on
+ * the ring between VibeCoded and the first house.
+ */
+export function keepsies(): ArcadeBuild {
+  const group = new THREE.Group();
+  const neon: THREE.MeshStandardMaterial[] = [];
+  // Cream that stays warm in shade, like VibeCoded's stone.
+  const cream = new THREE.MeshStandardMaterial({ color: '#fff1df', roughness: 0.8, emissive: new THREE.Color('#fff4e6'), emissiveIntensity: 0.14 });
+  const pink = plastic('#f2789f', { rough: 0.55 });
+  const berry = plastic('#b9406b', { rough: 0.6 });
+  const solid = new Batch();
+  const lit = new Batch();
+
+  // Podium, body and a pink trim band under the roof line.
+  solid.add(roundBox(5.8, 0.25, 4.8, 0.05), plastic('#e9d9c6', { rough: 0.9 }), 0, 0.125, 0);
+  solid.add(roundBox(5.0, 3.0, 3.8, 0.12), cream, 0, 0.25 + 1.5, -0.2);
+  solid.add(roundBox(5.2, 0.28, 4.0, 0.06), pink, 0, 3.35, -0.2);
+  solid.add(roundBox(5.4, 0.16, 4.2, 0.05), berry, 0, 3.55, -0.2);
+
+  // The doorway is a card: a pink rounded frame around a softly lit panel.
+  const doorMat = glowMat('#ffb3cb', 0.55);
+  neon.push(doorMat);
+  solid.add(roundBox(2.1, 2.7, 0.16, 0.22), pink, 0, 0.25 + 1.35, 1.72);
+  lit.add(roundBox(1.7, 2.3, 0.08, 0.16), doorMat, 0, 0.25 + 1.3, 1.82);
+  for (const sx of [-1, 1]) solid.add(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 12), berry, sx * 2.35, 0.25 + 1.55, 1.75);
+
+  solid.build(group);
+  lit.build(group, false);
+
+  const s = sign('KEEPSIES', 4.4, 0.95, { bg: '#3a1830', fg: '#fff1df', glow: '#ff7aa8', sub: 'CARD ARCADE  ·  keepsies.toyboxes.app', subColor: '#ffd6e4', border: '#f2789f', radius: 0.12 }, 0.6);
+  s.position.set(0, 4.25, 1.05);
+  group.add(s);
+
+  // A hand of three cards fanned on the roof, gently swaying.
+  const hand = new THREE.Group();
+  hand.position.set(0, 4.5, -0.6);
+  group.add(hand);
+  const faces: [string, string][] = [['#f2789f', '#ffd24a'], ['#6cc7a8', '#f2789f'], ['#ffd24a', '#6cc7a8']];
+  const cardGeo = cached('ks-card', () => new THREE.PlaneGeometry(1.6, 2.25));
+  const cards = faces.map(([edge, mark], i) => {
+    const m = new THREE.MeshStandardMaterial({ map: cardTexture(edge, mark), roughness: 0.5, side: THREE.DoubleSide, emissive: new THREE.Color('#ffffff'), emissiveMap: null, emissiveIntensity: 0.05 });
+    const pivot = new THREE.Group();
+    pivot.rotation.z = (1 - i) * 0.42;
+    pivot.position.z = i * 0.04;
+    const card = mesh(cardGeo, m, 0, 1.15, 0);
+    pivot.add(card);
+    hand.add(pivot);
+    return { pivot, base: (1 - i) * 0.42, m };
+  });
+
+  return {
+    group,
+    colliders: [{ kind: 'box', x: 0, z: -0.1, hw: 2.9, hd: 2.4, rot: 0, h: 4 }],
+    doorDistance: 3.4,
+    animate(t, night) {
+      setGlow(neon, night);
+      hand.rotation.y = Math.sin(t * 0.5) * 0.12;
+      for (const [i, c] of cards.entries()) {
+        c.pivot.rotation.z = c.base + Math.sin(t * 0.9 + i) * 0.03;
+        c.m.emissiveIntensity = 0.05 + night * 0.25;
+      }
     },
   };
 }

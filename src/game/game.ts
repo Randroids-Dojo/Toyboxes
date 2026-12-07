@@ -774,7 +774,7 @@ export class Game {
     const a = ARCADES.find((x) => x.id === id)!;
     const go = await confirmBox(this.ui, {
       title: `Visit ${a.name}?`,
-      body: `It opens ${a.host} in this tab. Use your browser's Back button to come back to Toyboxes.`,
+      body: `${'blurb' in a ? `${a.blurb} ` : ''}It opens ${a.host} in this tab. Use your browser's Back button to come back to Toyboxes.`,
       ok: 'Go',
       cancel: 'Stay here',
     });
