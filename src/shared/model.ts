@@ -412,6 +412,13 @@ export function isSafeUrl(url: string): boolean {
 export const ARCADES = [
   { id: 'spacechakra', name: 'SpaceChakra Arcade', url: 'https://www.spacechakra.com/#/arcade', host: 'spacechakra.com' },
   { id: 'vibecoded', name: 'VibeCoded Games', url: 'https://www.vibecoded.games/', host: 'vibecoded.games' },
-] as const;
+  {
+    id: 'keepsies',
+    name: 'Keepsies',
+    url: 'https://keepsies.toyboxes.app/?utm_source=toyboxes&utm_medium=referral&utm_campaign=town-arcade',
+    host: 'keepsies.toyboxes.app',
+    blurb: 'A card game played for keeps. Open packs and put three cards on the line against a friend.',
+  },
+] as const satisfies readonly { id: string; name: string; url: string; host: string; blurb?: string }[];
 
 export type ArcadeId = (typeof ARCADES)[number]['id'];

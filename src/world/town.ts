@@ -1,10 +1,10 @@
 // The outdoor hub: a round plaza with a clock tower, a ring road for the
-// vehicles, twelve claimable houses and the two arcade fronts.
+// vehicles, twelve claimable houses and the three arcade fronts.
 
 import * as THREE from 'three';
 import { ARCADES, SLOT_COUNT, TRIM_COLORS, type ArcadeId, type PropPlacement, type SlotSummary } from '../shared/model';
 import { DISPLAY_FONT, cached, lightPoolTexture, mesh, plastic, roundBox, sign, signTexture } from './kit';
-import { placeColliders, spaceChakra, vibeCoded } from './arcades';
+import { keepsies, placeColliders, spaceChakra, vibeCoded, type ArcadeBuild } from './arcades';
 import { box, circle, type Collider } from './physics';
 
 export const PLAZA_R = 15;
@@ -15,7 +15,9 @@ export const WORLD_R = 45;
 
 /** Clockwise from just south of east, round through south to the west. */
 export const HOUSE_ANGLES = Array.from({ length: SLOT_COUNT }, (_, i) => ((70 + i * 20) * Math.PI) / 180);
-const ARCADE_ANGLES: Record<ArcadeId, number> = { spacechakra: (-36 * Math.PI) / 180, vibecoded: (36 * Math.PI) / 180 };
+// Keepsies, the smallest, sits in the gap between VibeCoded and the first house (70 degrees).
+const ARCADE_ANGLES: Record<ArcadeId, number> = { spacechakra: (-36 * Math.PI) / 180, vibecoded: (36 * Math.PI) / 180, keepsies: (54.5 * Math.PI) / 180 };
+const ARCADE_BUILDS: Record<ArcadeId, () => ArcadeBuild> = { spacechakra: spaceChakra, vibecoded: vibeCoded, keepsies };
 
 /** Position on a circle where angle 0 is north (-z) and angles grow clockwise seen from above. */
 export function polar(angle: number, r: number): { x: number; z: number } {
@@ -186,10 +188,10 @@ class House {
 function arcade(id: ArcadeId): { group: THREE.Group; entrance: Entrance; colliders: Collider[]; animate: (t: number, night: number) => void } {
   const a = ARCADE_ANGLES[id];
   const p = polar(a, HOUSE_R + 1.5);
-  const build = id === 'spacechakra' ? spaceChakra() : vibeCoded();
+  const build = ARCADE_BUILDS[id]();
   build.group.position.set(p.x, 0, p.z);
   build.group.rotation.y = -a;
-  const door = polar(a, HOUSE_R + 1.5 - 5.8);
+  const door = polar(a, HOUSE_R + 1.5 - (build.doorDistance ?? 5.8));
   return {
     group: build.group,
     entrance: { kind: 'arcade', slot: -1, arcade: id, x: door.x, z: door.z, outYaw: Math.atan2(-door.x, -door.z) },
