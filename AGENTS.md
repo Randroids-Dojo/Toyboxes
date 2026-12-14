@@ -33,9 +33,8 @@ npx tsx scripts/admintest.ts          # creator loop: review, publish, PIN reset
 npx tsx scripts/arcadetest.ts         # arcade round trip with Back
 npx tsx scripts/gatetest.ts           # each world's door in a room: views by day and night, floor colliders, draw calls
 npx tsx scripts/kittest.ts            # the worlds kit: HUD, particles, post, music clock, camera shots, capture, carry; PHONE=1, PAD=1, REMOTE=1
-npx tsx scripts/experiencetest.ts     # the casino (slots, roulette, blackjack, credits) and a visit to the kart track; PHONE=1 for touch
+npx tsx scripts/experiencetest.ts     # room 1 as saved: the removed casino area stays hidden and old ways in land safely, then a visit to the kart track; PHONE=1 for touch
 npx tsx scripts/karttest.ts           # the Toybox Grand Prix: warm-up, race, drift, items, results, time trial, every circuit's z-audit and budgets; PHONE=1, PAD=1, REMOTE=1
-npx tsx scripts/casinotest.ts         # the riverboat casino voyage: every game, stamps and ranks, the lounge, the logbook, tiers; PHONE=1, PAD=1, REMOTE=1
 npx tsx scripts/farttest.ts           # Little Puffington: toots, mischief, all four trials, the Toot-o-Matic; PHONE=1, PAD=1, REMOTE=1
 npx tsx scripts/neontest.ts           # Club Nova: sound check, a party night (laser tag, a duel, the dance off), boards, wardrobe; PHONE=1, PAD=1, REMOTE=1
 npx tsx scripts/galaxytest.ts         # Black hole bloom: the wake, ring run, rock rain, comet surf, frenzy, the finale; PHONE=1, PAD=1, REMOTE=1 (STAGES=... for a subset)
@@ -51,8 +50,8 @@ The playtests claim rooms in the dev server's memory store; restart `npm run dev
 - `src/world/` builds the town, interiors, toys, vehicles and day/night. `physics.ts` is a flat 2D solver with heights.
 - `src/input/` maps devices to one action model. `src/ui/` holds dialogs, the PIN pad, on-screen keyboard and sketchbook.
 - `server/` holds storage, crypto, room logic and admin logic. `api/` are thin Vercel handlers.
-- `src/experiences/` holds the worlds (kart, casino, fart, neon, galaxy), one folder each. They implement `SpaceView` (`src/world/space.ts`); the game handles entering, riding, interacting, kicking and pausing through its optional hooks. `docs/worlds/` has each world's design and the decisions behind it.
-- `src/shared/track.ts` turns a sketch into a track and validates it (corner radius, curb folds, overlaps); `src/shared/circuits.ts` builds designed circuits; `src/experiences/kart/` is the Toybox Grand Prix (its circuits, rules and lap ghosts are in `src/shared/kart/`, and `server/kart.ts` re-checks board laps); `src/shared/slots.ts` holds Old Lucky's reels, paytable, jackpots and the casino stats shape (the server decides spins; keep the return near 95%, `tests/casino-rules.test.ts`). `src/shared/casino-games.ts` and `src/shared/casino/` hold the other games' rules, stamps, ranks and stats migration; `server/casino.ts` decides every result (`api/casino.ts`; the old `api/scores.ts` casino actions are aliases). The world itself is `src/experiences/casino/`.
+- `src/experiences/` holds the worlds (kart, fart, neon, galaxy), one folder each. They implement `SpaceView` (`src/world/space.ts`); the game handles entering, riding, interacting, kicking and pausing through its optional hooks. `docs/worlds/` has each world's design and the decisions behind it.
+- `src/shared/track.ts` turns a sketch into a track and validates it (corner radius, curb folds, overlaps); `src/shared/circuits.ts` builds designed circuits; `src/experiences/kart/` is the Toybox Grand Prix (its circuits, rules and lap ghosts are in `src/shared/kart/`, and `server/kart.ts` re-checks board laps). The casino (The Golden Paddle) was removed on 2026-12-14 (`docs/worlds/README.md`); `REMOVED_KINDS` in `src/shared/model.ts` keeps its saved area hidden. Never add a casino or any simulated gambling back: Toyboxes is the all-ages label.
 - `docs/VERB_SHEET.md` describes the core interactions; keep it in step with gameplay changes.
 
 ## Building a world

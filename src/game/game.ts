@@ -31,7 +31,6 @@ type WorldClass = new (ctx: ExperienceCtx) => SpaceView;
 /** Each world's code downloads the first time it is needed, so the town never loads all of them. */
 const WORLD_CODE: Record<Experience['kind'], () => Promise<WorldClass>> = {
   kart: () => import('../experiences/kart/index').then((m) => m.KartWorld),
-  casino: () => import('../experiences/casino').then((m) => m.Casino),
   galaxy: () => import('../experiences/galaxy').then((m) => m.Galaxy),
   neon: () => import('../experiences/neon/index').then((m) => m.NeonParty),
   fart: () => import('../experiences/fart').then((m) => m.FartSimulator),
@@ -500,9 +499,12 @@ export class Game {
     const prevRoom = this.currentRoom();
     if (this.session && (!prevRoom || prevRoom.id !== room.id) && this.session.roomId !== room.id) this.lock(false);
     const area = opts.areaId ? room.content.areas.find((a) => a.id === opts.areaId) : undefined;
-    if (!area || !(await this.buildArea(room, area))) this.buildRoom(room);
+    const inArea = !!area && (await this.buildArea(room, area));
+    if (!inArea) this.buildRoom(room);
     const arrival = this.space.kind === 'hub' ? null : this.space.interior.arrival;
-    if (opts.at) this.placePlayer(opts.at.x, opts.at.z, opts.at.yaw);
+    // A spot saved in an area that has gone (such as the removed casino) means
+    // nothing in the main room, so arrive at its door instead.
+    if (opts.at && (inArea || !opts.areaId)) this.placePlayer(opts.at.x, opts.at.z, opts.at.yaw);
     else if (arrival) this.placePlayer(arrival.x, arrival.z, arrival.yaw);
     this.busy = false;
     await this.fade(false);
@@ -912,7 +914,7 @@ export class Game {
         title: `Use ${name} where?`,
         body: 'Your name on this device can change on its own, or your room can change with it.',
         options: [
-          { label: 'Only on this device', value: 'browser', note: `Room ${owned.slot + 1} still says ${owned.ownerName}. Your lap and casino scores use the new name.` },
+          { label: 'Only on this device', value: 'browser', note: `Room ${owned.slot + 1} still says ${owned.ownerName}. Your scores on world boards use the new name.` },
           { label: `Also on room ${owned.slot + 1}`, value: 'room', note: 'Needs the room PIN', primary: true },
         ],
       });

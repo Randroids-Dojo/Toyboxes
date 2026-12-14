@@ -8,6 +8,7 @@ import {
   MAX_SKETCH_POINTS,
   MAX_STROKES,
   PROP_KINDS,
+  REMOVED_KINDS,
   ROOM,
   SKETCH_COLORS,
   SKETCH_WIDTHS,
@@ -82,10 +83,11 @@ export const exhibit = z.object({
 
 export const experience = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('kart'), track: z.array(z.number().finite()).min(40).max(2000), laps: z.number().int().min(1).max(9) }),
-  z.object({ kind: z.literal('casino') }),
   z.object({ kind: z.literal('galaxy') }),
   z.object({ kind: z.literal('neon') }),
   z.object({ kind: z.literal('fart') }),
+  // A removed world's area, kept as saved so the room can still be saved (never shown).
+  z.object({ kind: z.enum(REMOVED_KINDS) }),
 ]);
 
 export const area = z.object({

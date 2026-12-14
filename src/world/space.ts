@@ -1,5 +1,5 @@
 // What the game needs from any space you can stand in besides the town: a
-// room, an inner area, or a built experience like a kart track or casino.
+// room, an inner area, or a built experience like a kart track.
 
 import type * as THREE from 'three';
 import type { Area, Exhibit } from '../shared/model';

@@ -21,6 +21,7 @@ import {
   exhibitProblem,
   type Experience,
   placementProblem,
+  removedWorld,
   type Area,
   type Exhibit,
   type Page,
@@ -581,17 +582,21 @@ function renderAreaFields(a: Area): HTMLElement {
   );
 }
 
-/** What the area is: a room with toys, a kart track drawn on a page, or a casino. */
+/** What the area is: a room with toys, a kart track drawn on a page, or another built world. */
 function renderExperienceFields(a: Area): HTMLElement {
   const kind = el('select', { class: 'in short', 'aria-label': 'Area kind' }) as HTMLSelectElement;
-  for (const [v, label] of [
+  const kinds: [string, string][] = [
     ['room', 'Room with toys'],
     ['kart', 'Kart track'],
-    ['casino', 'Casino'],
     ['galaxy', 'Black hole galaxy'],
     ['neon', 'Neon space party'],
     ['fart', 'Fart simulator'],
-  ]) kind.append(el('option', { value: v, selected: (a.experience?.kind ?? 'room') === v }, label));
+  ];
+  // An area whose world was taken out of the town keeps its saved kind until it is changed or deleted.
+  const removed = removedWorld(a);
+  const current = () => (removed ? 'removed' : (a.experience?.kind ?? 'room'));
+  if (removed) kind.append(el('option', { value: 'removed', selected: true, disabled: true }, 'Removed world'));
+  for (const [v, label] of kinds) kind.append(el('option', { value: v, selected: current() === v }, label));
   const sketched = detail!.pages.filter((p) => p.sketch.length);
   const pickTrack = (pageId: string): number[] | null => {
     const page = detail!.pages.find((p) => p.id === pageId);
@@ -610,15 +615,15 @@ function renderExperienceFields(a: Area): HTMLElement {
   kind.addEventListener('change', () => {
     const v = kind.value as 'room' | Experience['kind'];
     if (v !== 'room' && (a.props.length || content!.exhibits.some((e) => e.area === a.id))) {
-      if (!confirm(`Turning ${a.name} into a ${v === 'kart' ? 'kart track' : 'casino'} puts its toys away and moves its cabinets to the main room as drafts.`)) {
-        kind.value = a.experience?.kind ?? 'room';
+      const label = (kinds.find(([k]) => k === v)?.[1] ?? 'world').toLowerCase();
+      if (!confirm(`Turning ${a.name} into a ${label} puts its toys away and moves its cabinets to the main room as drafts.`)) {
+        kind.value = current();
         return;
       }
       a.props = [];
       for (const e of content!.exhibits) if (e.area === a.id) Object.assign(e, { area: 'main', published: false });
     }
     if (v === 'room') a.experience = null;
-    else if (v === 'casino') a.experience = { kind: 'casino' };
     else if (v === 'galaxy') a.experience = { kind: 'galaxy' };
     else if (v === 'neon') a.experience = { kind: 'neon' };
     else if (v === 'fart') a.experience = { kind: 'fart' };
@@ -656,14 +661,14 @@ function renderExperienceFields(a: Area): HTMLElement {
       markDirty();
     });
     row.append(from, laps, btn('Clear lap times', () => void clearScoresFor(a, 'Lap times cleared'), 'small'));
-  } else if (a.experience?.kind === 'casino') {
-    row.append(btn('Reset everyone\u2019s credits', () => void clearScoresFor(a, 'Credits reset'), 'small'));
+  } else if (removed) {
+    row.append(el('span', { class: 'row-sub' }, 'Visitors never see this area: its world was taken out of the town. Delete it, or pick another kind.'));
   }
   return row;
 }
 
 async function clearScoresFor(a: Area, done: string): Promise<void> {
-  if (!detail || !confirm(`${done.replace(' cleared', '').replace(' reset', '')} for ${a.name}: this cannot be undone. Continue?`)) return;
+  if (!detail || !confirm(`${done.replace(' cleared', '')} for ${a.name}: this cannot be undone. Continue?`)) return;
   const r = await post('clearScores', { roomId: detail.room.id, areaId: a.id });
   flash(r.ok ? done : (r.data.error ?? 'Failed'), !r.ok);
 }
@@ -686,9 +691,12 @@ function renderAreaPages(a: Area): HTMLElement | null {
   );
 }
 
-/** A kart track's shape, or a note for a casino. */
+/** A kart track's shape, or a note about another world. */
 function renderExperiencePreview(a: Area): HTMLElement {
   const exp = a.experience!;
+  if (removedWorld(a)) {
+    return el('div', { class: 'inspector' }, el('h4', {}, 'Removed world'), el('p', { class: 'row-sub' }, 'This world was taken out of the town, so the area stays hidden. Its saved data is kept.'));
+  }
   if (exp.kind === 'fart') {
     return el('div', { class: 'inspector' }, el('h4', {}, 'Fart simulator'), el('p', { class: 'row-sub' }, 'Little Puffington: a fete village where toots are a superpower. Fifteen mischief jobs, four trials with shared boards, unlockable toot voices and a medal ceremony.'));
   }
@@ -697,9 +705,6 @@ function renderExperiencePreview(a: Area): HTMLElement {
   }
   if (exp.kind === 'galaxy') {
     return el('div', { class: 'inspector' }, el('h4', {}, 'Black hole galaxy'), el('p', { class: 'row-sub' }, 'A floating crystal platform in another dimension. Kick glowing orbs off the edge into the black hole; feeding frenzies are 60-second rounds with a best-score board.'));
-  }
-  if (exp.kind === 'casino') {
-    return el('div', { class: 'inspector' }, el('h4', {}, 'Casino'), el('p', { class: 'row-sub' }, 'A giant slot machine with a lever, a credits kiosk with each player\u2019s balance over time, and a top balances board. Players start with 1,000 play credits and get a free refill when they run out.'));
   }
   const cv = el('canvas', { class: 'map', width: '1120', height: '760' }) as HTMLCanvasElement;
   const g = cv.getContext('2d')!;

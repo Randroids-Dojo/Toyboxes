@@ -125,9 +125,27 @@ export interface Exhibit {
 }
 
 /** A built game an inner area can hold instead of a plain toy room. */
-export type Experience = { kind: 'kart'; track: number[]; laps: number } | { kind: 'casino' } | { kind: 'galaxy' } | { kind: 'neon' } | { kind: 'fart' };
+export type Experience = { kind: 'kart'; track: number[]; laps: number } | { kind: 'galaxy' } | { kind: 'neon' } | { kind: 'fart' };
 
-export const EXPERIENCE_KINDS = ['kart', 'casino', 'galaxy', 'neon', 'fart'] as const;
+export const EXPERIENCE_KINDS = ['kart', 'galaxy', 'neon', 'fart'] as const;
+
+/**
+ * Worlds taken out of the town. Saved content can still name one (room 1
+ * kept its area when the casino was removed on 2026-12-14), so the room can
+ * still be saved without losing it, but such an area is never published,
+ * shown, entered or played.
+ */
+export const REMOVED_KINDS = ['casino'] as const;
+
+/** True for an area whose world was taken out of the town. */
+export function removedWorld(a: Pick<Area, 'experience'>): boolean {
+  return !!a.experience && (REMOVED_KINDS as readonly string[]).includes(a.experience.kind);
+}
+
+/** True for a plain room or a world the town still has. */
+function playable(a: Pick<Area, 'experience'>): boolean {
+  return !a.experience || (EXPERIENCE_KINDS as readonly string[]).includes(a.experience.kind);
+}
 
 /** The most orbs anyone could feed the black hole in one frenzy. */
 export const GALAXY_MAX_SCORE = 150;
@@ -138,7 +156,7 @@ export interface Area {
   theme: RoomTheme;
   props: PropPlacement[];
   published: boolean;
-  /** A kart track or casino; absent for a plain room with toys. */
+  /** A built world, such as a kart track; absent for a plain room with toys. */
   experience?: Experience | null;
   /** Sketchbook page ids this area was built from. */
   pages?: string[];
@@ -343,9 +361,9 @@ export function exhibitsIn(content: RoomContent, area: string): Exhibit[] {
   return content.exhibits.filter((e) => e.area === area);
 }
 
-/** Only the parts of a room's content that visitors may see. */
+/** Only the parts of a room's content that visitors may see. Areas of removed worlds never show. */
 export function publishedContent(content: RoomContent): RoomContent {
-  const areas = content.areas.filter((a) => a.published);
+  const areas = content.areas.filter((a) => a.published && playable(a));
   const areaIds = new Set(areas.map((a) => a.id));
   return {
     rev: content.rev,
@@ -361,7 +379,7 @@ export function contentProblem(content: RoomContent): string | null {
     if (areaIds.has(a.id) || a.id === 'main') return `Duplicate area id ${a.id}`;
     areaIds.add(a.id);
     if (a.experience) {
-      if (!EXPERIENCE_KINDS.includes(a.experience.kind)) return `${a.name}: unknown experience`;
+      if (!playable(a) && !removedWorld(a)) return `${a.name}: unknown experience`;
       if (a.props.length) return `${a.name}: this kind of area has no toys`;
       if (exhibitsIn(content, a.id).length) return `${a.name}: move its game cabinets to another space`;
       if (a.experience.kind === 'kart') {

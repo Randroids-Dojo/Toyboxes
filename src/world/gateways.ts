@@ -28,7 +28,6 @@ export interface Gateway {
 /** Each world's own title, shown under the owner's name for the area. */
 const TITLES: Record<Kind, string> = {
   kart: 'Toybox Grand Prix',
-  casino: 'The Golden Paddle',
   galaxy: 'Black hole bloom',
   fart: 'Little Puffington',
   neon: 'Club Nova',
@@ -155,70 +154,6 @@ vec3 scene(vec2 p) {
   // Haze toward the far wall, before the stripes can shimmer.
   vec3 haze = mix(vec3(0.98, 0.9, 0.78), vec3(0.24, 0.22, 0.38), uNight * 0.85);
   return mix(col, haze, smoothstep(9.0, 40.0, z));
-}`;
-
-/** From the deck of the riverboat: a river at sundown, festoon bulbs overhead, the rail in front. */
-const CASINO_VIEW = /* glsl */ `
-float bankY(float x, float hz) { return hz + 0.07 + 0.035 * sin(x * 4.0 + 1.3) + 0.02 * sin(x * 11.0); }
-
-vec3 sky(vec2 p, float hz) {
-  vec3 low = mix(vec3(1.0, 0.68, 0.45), vec3(0.13, 0.2, 0.3), uNight);
-  vec3 high = mix(vec3(0.45, 0.33, 0.58), vec3(0.04, 0.06, 0.14), uNight);
-  vec3 c = mix(low, high, smoothstep(hz, 2.4, p.y));
-  vec2 sp = p - vec2(0.28, hz + 0.24 + uNight * 0.5);
-  vec3 light = mix(vec3(1.0, 0.86, 0.55), vec3(0.85, 0.9, 1.0), uNight);
-  c = mix(c, light, disc(sp, 0.09));
-  c += light * 0.35 * exp(-length(sp) * 7.0);
-  return c + vec3(stars(p, 26.0)) * uNight * step(hz + 0.3, p.y);
-}
-
-vec3 bank(vec2 p, float hz) {
-  vec3 c = mix(vec3(0.12, 0.25, 0.27), vec3(0.03, 0.08, 0.1), uNight);
-  vec2 w = vec2(p.x * 40.0, (p.y - hz) * 40.0);
-  float lit = step(0.72, hash(floor(w) + 3.0)) * step(p.y, bankY(p.x, hz) - 0.02);
-  float spot = 1.0 - smoothstep(0.2, 0.35, length(fract(w) - 0.5));
-  return mix(c, vec3(1.0, 0.81, 0.48), lit * spot * (0.35 + 0.65 * uNight));
-}
-
-float wire(float x) { return 1.92 - 0.16 * (1.0 - (x / 0.7) * (x / 0.7)); }
-
-vec3 scene(vec2 p) {
-  float hz = 1.0;
-  vec3 col;
-  if (p.y >= hz) {
-    col = p.y < bankY(p.x, hz) ? bank(p, hz) : sky(p, hz);
-  } else {
-    float d = hz - p.y;
-    // Ripples bend the reflection sideways.
-    float wob = (noise(vec2(p.x * 6.0, 30.0 * d / (d + 0.15) - uTime * 1.2)) - 0.5) * 0.06 * (0.3 + d);
-    vec2 m = vec2(p.x + wob, hz + d * 0.9);
-    vec3 refl = m.y < bankY(m.x, hz) ? bank(m, hz) : sky(m, hz);
-    col = mix(mix(vec3(0.114, 0.31, 0.333), vec3(0.04, 0.12, 0.15), uNight), refl, 0.55);
-    col += vec3(1.0, 0.9, 0.7) * step(0.82, noise(vec2(p.x * 40.0, d * 90.0 + uTime * 1.5))) * 0.25 * (1.0 - d);
-  }
-  // Festoon bulbs on a sagging wire.
-  col = mix(col, vec3(0.08, 0.06, 0.05), 1.0 - smoothstep(0.004, 0.009, abs(p.y - wire(p.x))));
-  vec3 warm = vec3(1.0, 0.81, 0.48);
-  for (int i = 0; i < 7; i++) {
-    float bx = -0.54 + float(i) * 0.18;
-    vec2 b = p - vec2(bx, wire(bx) - 0.045);
-    float tw = 0.75 + 0.25 * sin(uTime * (2.0 + uNear * 3.0) + float(i) * 1.7);
-    col = mix(col, warm * (1.05 + 0.25 * uNight), disc(b, 0.028));
-    col += warm * exp(-length(b) * 22.0) * (0.25 + 0.35 * uNight) * tw;
-  }
-  // The deck rail: mahogany handrail, ivory balusters.
-  float shade = mix(1.0, 0.7, uNight);
-  if (p.y < 0.47) {
-    if (p.y > 0.4) {
-      col = mix(vec3(0.416, 0.173, 0.114), vec3(0.557, 0.29, 0.18), step(0.455, p.y)) * shade;
-    } else if (p.y < 0.09 && p.y > 0.05) {
-      col = vec3(0.416, 0.173, 0.114) * shade;
-    } else {
-      float bx = abs(fract((p.x + 0.07) / 0.14) - 0.5);
-      if (bx < 0.1) col = vec3(0.957, 0.906, 0.8) * (1.0 - bx * 2.0) * shade;
-    }
-  }
-  return col;
 }`;
 
 /** The black hole in the drawing's own colours, with a ringed planet far off. */
@@ -409,24 +344,6 @@ function tube(pts: THREE.Vector3[], radius: number): THREE.TubeGeometry {
   return new THREE.TubeGeometry(curve, pts.length * 2, radius, 8, false);
 }
 
-/** Points spaced evenly along a path. */
-function along(pts: THREE.Vector3[], spacing: number, from = 0): THREE.Vector3[] {
-  const out: THREE.Vector3[] = [];
-  let next = from;
-  let walked = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1];
-    const b = pts[i];
-    const len = a.distanceTo(b);
-    while (next <= walked + len) {
-      out.push(a.clone().lerp(b, (next - walked) / len));
-      next += spacing;
-    }
-    walked += len;
-  }
-  return out;
-}
-
 /** An arch-topped slab, for backings and plaster surrounds. */
 function archSlab(hw: number, spring: number, depth: number): THREE.ExtrudeGeometry {
   const s = new THREE.Shape();
@@ -509,36 +426,6 @@ const glowTexture = () =>
       grad.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = grad;
       g.fillRect(0, 0, 128, 128);
-    }),
-  );
-
-/** The Golden Paddle's runner: navy carpet, coral pinstripes, a brass medallion. */
-const carpetTexture = () =>
-  texture('carpet', () =>
-    canvasTexture(192, 240, (g) => {
-      g.fillStyle = '#1b2147';
-      g.fillRect(0, 0, 192, 240);
-      g.fillStyle = '#c9973a';
-      g.fillRect(0, 0, 14, 240);
-      g.fillRect(178, 0, 14, 240);
-      g.fillStyle = '#d8574a';
-      for (const x of [22, 30, 158, 166]) g.fillRect(x, 0, 4, 240);
-      g.strokeStyle = '#c9973a';
-      g.lineWidth = 6;
-      g.beginPath();
-      g.arc(96, 120, 40, 0, Math.PI * 2);
-      g.stroke();
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        g.beginPath();
-        g.moveTo(96 + Math.cos(a) * 14, 120 + Math.sin(a) * 14);
-        g.lineTo(96 + Math.cos(a) * 40, 120 + Math.sin(a) * 40);
-        g.stroke();
-      }
-      g.fillStyle = '#c9973a';
-      g.beginPath();
-      g.arc(96, 120, 12, 0, Math.PI * 2);
-      g.fill();
     }),
   );
 
@@ -686,91 +573,6 @@ function kartGate(area: Area, x: number, wallZ: number): Gateway {
       }
       pos.needsUpdate = true;
     }
-  } };
-}
-
-/** A riverboat saloon door: mahogany arch, chasing marquee bulbs, paddle wheels and a roped carpet. */
-function casinoGate(area: Area, x: number, wallZ: number): Gateway {
-  const wall = new THREE.Group();
-  const floor = new THREE.Group();
-  floor.position.set(x, 0, wallZ);
-  const b = new Batch();
-  const mahogany = plastic('#6a2c1d', { rough: 0.45 });
-  const brass = plastic('#e0ac45', { rough: 0.3, emissive: '#6a4a14', emissiveIntensity: 0.35 });
-  const ivory = plastic('#f4e7cc', { rough: 0.55 });
-  const archPts = doorPath(0.86, SPRING + 0.86, 0.86);
-  b.add(archSlab(0.76, SPRING, 0.1), plastic('#0f2e33', { rough: 0.6 }), 0, 0, -0.02);
-  b.add(tube(archPts, 0.1), mahogany, 0, 0, 0.1);
-  b.add(tube(doorPath(0.75, SPRING + 0.75, 0.75), 0.03), brass, 0, 0, 0.11);
-  for (const side of [-1, 1]) b.add(roundBox(0.32, 0.34, 0.32, 0.05), ivory, side * 0.86, 0.17, 0.12);
-  b.build(wall);
-  // Velvet ropes from brass posts back to the arch.
-  const fb = new Batch();
-  for (const side of [-1, 1]) {
-    fb.add(cached('gate-stanchion-base', () => new THREE.CylinderGeometry(0.12, 0.14, 0.05, 16)), brass, side * 0.8, 0.025, 1.25);
-    fb.add(cached('gate-stanchion', () => new THREE.CylinderGeometry(0.028, 0.028, 0.86, 10)), brass, side * 0.8, 0.45, 1.25);
-    fb.add(cached('gate-knob', () => new THREE.SphereGeometry(0.05, 12, 8)), brass, side * 0.8, 0.9, 1.25);
-    const a = new THREE.Vector3(side * 0.8, 0.86, 1.22);
-    const e = new THREE.Vector3(side * 0.82, 0.86, 0.2);
-    const mid = a.clone().lerp(e, 0.5).add(new THREE.Vector3(0, -0.22, 0));
-    fb.add(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, e), 16, 0.025, 8, false), plastic('#c8303f', { rough: 0.7 }), 0, 0, 0);
-  }
-  fb.build(floor);
-  const colliders = [-1, 1].map((side) => circle(x + side * 0.8, wallZ + 1.25, 0.14, 1, 0.5, false));
-
-  const view = viewPlane(CASINO_VIEW, OPEN_W, SPRING + OPEN_W / 2, true, 0.09);
-  wall.add(view.mesh);
-
-  // Marquee bulbs along the arch: one instanced mesh, colours chase round.
-  const spots = along(archPts, 0.2, 0.42);
-  const bulbs = new THREE.InstancedMesh(cached('gate-bulb', () => new THREE.SphereGeometry(0.042, 10, 8)), new THREE.MeshBasicMaterial({ color: '#ffffff' }), spots.length);
-  const m4 = new THREE.Matrix4();
-  const dim = new THREE.Color('#7a5a30');
-  spots.forEach((p, i) => {
-    bulbs.setMatrixAt(i, m4.makeTranslation(p.x, p.y, 0.19));
-    bulbs.setColorAt(i, dim);
-  });
-  bulbs.castShadow = false;
-  wall.add(bulbs);
-
-  // Little paddle wheels either side of the sign.
-  const wheels: THREE.Group[] = [];
-  for (const side of [-1, 1]) {
-    const w = new THREE.Group();
-    w.position.set(side * 1.3, 3.0, 0.12);
-    const wb = new Batch();
-    wb.add(cached('gate-rim', () => new THREE.TorusGeometry(0.27, 0.025, 8, 28)), plastic('#b8342c', { rough: 0.5 }), 0, 0, 0);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      wb.add(roundBox(0.07, 0.17, 0.1, 0.02), ivory, Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0, 0, 0, a - Math.PI / 2);
-      wb.add(roundBox(0.02, 0.2, 0.02, 0.008), plastic('#b8342c', { rough: 0.5 }), Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0, 0, 0, a - Math.PI / 2);
-    }
-    wb.add(cached('gate-hub', () => new THREE.CylinderGeometry(0.06, 0.06, 0.08, 14).rotateX(Math.PI / 2)), brass, 0, 0, 0);
-    wb.build(w);
-    wall.add(w);
-    wheels.push(w);
-  }
-
-  const s = ownSign(area, 'casino', 1.9, 0.56, { bg: '#13212b', fg: '#e0ac45', border: '#e0ac45', subColor: '#f4e7cc', radius: 0.14 }, 0.35);
-  s.position.set(0, 3.04, 0.03);
-  wall.add(s);
-
-  const runner = floorDecal(carpetTexture(), 1.2, 1.5, 0.022);
-  runner.position.z = 0.8;
-  floor.add(runner);
-
-  const lit = new THREE.Color();
-  const warm = new THREE.Color('#ffcf7a');
-  return { wall, floor, colliders, update: (t, night, near) => {
-    tickView(view.u, t, night, near);
-    const speed = 2 + near * 4;
-    for (let i = 0; i < spots.length; i++) {
-      const on = (i + Math.floor(t * speed)) % 3 === 0;
-      lit.copy(on ? warm : dim).multiplyScalar(on ? 1 : 0.8 + night * 0.4);
-      bulbs.setColorAt(i, lit);
-    }
-    bulbs.instanceColor!.needsUpdate = true;
-    for (const [i, w] of wheels.entries()) w.rotation.z = t * (0.6 + near * 1.2) * (i ? -1 : 1);
   } };
 }
 
@@ -1056,7 +858,6 @@ function neonGate(area: Area, x: number, wallZ: number): Gateway {
 
 const BUILDERS: Record<Kind, (area: Area, x: number, wallZ: number) => Gateway> = {
   kart: kartGate,
-  casino: casinoGate,
   galaxy: galaxyGate,
   fart: fartGate,
   neon: neonGate,

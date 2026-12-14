@@ -28,7 +28,6 @@ interface Health {
 const WORLDS = [
   { kind: 'fart', areaId: 'puff-challenge', name: 'Fart simulator' },
   { kind: 'kart', areaId: 'kart-track', name: 'Kart track', experience: { track: grandPrixTrack(), laps: 3 } },
-  { kind: 'casino', areaId: 'casino', name: 'Casino' },
   { kind: 'neon', areaId: 'neon-party', name: 'Neon space party' },
   { kind: 'galaxy', areaId: 'black-hole-galaxy', name: 'Black hole galaxy' },
 ];

@@ -2,8 +2,6 @@
 // honest saving, retry and conflict states.
 
 import type { Page, PropPlacement, RoomPublic, RoomTheme, SlotSummary, Stroke } from '../shared/model';
-import type { BjView, RouletteBet } from '../shared/casino-games';
-import type { CasinoStats, SlotSymbol } from '../shared/slots';
 import type { Ghost } from '../shared/kart/ghost';
 import type { BodyId } from '../shared/kart/rules';
 
@@ -18,7 +16,7 @@ export interface BoardRow {
   you: boolean;
 }
 
-export type ScoreBoard = { kind: 'kart'; board: BoardRow[]; best: number | null } | { kind: 'casino'; board: BoardRow[]; stats: CasinoStats; blackjack: BjView | null } | { kind: 'galaxy'; board: BoardRow[]; best: number | null };
+export type ScoreBoard = { kind: 'kart'; board: BoardRow[]; best: number | null } | { kind: 'galaxy'; board: BoardRow[]; best: number | null };
 
 export type Result<T> =
   | { ok: true; data: T }
@@ -69,15 +67,8 @@ export const api = {
     call<ScoreBoard>('GET', `/api/scores?roomId=${encodeURIComponent(roomId)}&areaId=${encodeURIComponent(areaId)}`, undefined, { 'x-browser-id': browserId }),
   lap: (roomId: string, areaId: string, browserId: string, name: string, ms: number) =>
     call<{ best: number; improved: boolean }>('POST', '/api/scores', { action: 'lap', roomId, areaId, browserId, name, ms }),
-  spin: (roomId: string, areaId: string, browserId: string, name: string, bet: number) =>
-    call<{ stops: number[]; line: SlotSymbol[]; rule: string | null; win: number; stats: CasinoStats }>('POST', '/api/scores', { action: 'spin', roomId, areaId, browserId, name, bet }),
-  refill: (roomId: string, areaId: string, browserId: string, name: string) => call<{ stats: CasinoStats }>('POST', '/api/scores', { action: 'refill', roomId, areaId, browserId, name }),
   frenzy: (roomId: string, areaId: string, browserId: string, name: string, score: number) =>
     call<{ best: number; improved: boolean }>('POST', '/api/scores', { action: 'frenzy', roomId, areaId, browserId, name, score }),
-  roulette: (roomId: string, areaId: string, browserId: string, name: string, bet: number, pick: RouletteBet) =>
-    call<{ pocket: number; win: number; stats: CasinoStats }>('POST', '/api/scores', { action: 'roulette', roomId, areaId, browserId, name, bet, pick }),
-  blackjack: (roomId: string, areaId: string, browserId: string, name: string, move: 'deal' | 'hit' | 'stand' | 'double', bet?: number) =>
-    call<{ hand: BjView; stats: CasinoStats }>('POST', '/api/scores', { action: 'blackjack', roomId, areaId, browserId, name, move, bet }),
   /** A result on one of a world's boards (src/shared/score-modes.ts). */
   score: (roomId: string, areaId: string, browserId: string, name: string, mode: string, value: number, extra: { ticket?: string; log?: unknown } = {}) =>
     call<{ best: number; improved: boolean; rank: number | null }>('POST', '/api/scores', { action: 'score', roomId, areaId, browserId, name, mode, value, ...extra }),

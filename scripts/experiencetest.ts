@@ -1,6 +1,10 @@
-// The kart track and casino built from sketchbook pages: publish both into a
-// room, visit the kart track (scripts/karttest.ts plays it in full) and play
-// the casino games.
+// Room 1 as it is saved: the kart track built from its first sketchbook page,
+// and the casino area built from its second. The casino (The Golden Paddle)
+// was taken out of the town on 2026-12-14, but the room keeps that area in
+// storage, so this checks it stays hidden: the room saves, shows only the
+// kart door, the old casino API is gone, and a spot saved inside the casino
+// (an arcade trip or an update refresh) lands safely in the room. Then it
+// visits the kart track (scripts/karttest.ts plays it in full).
 //
 //   npx tsx scripts/experiencetest.ts [outDir] [url]
 //   PHONE=1 npx tsx scripts/experiencetest.ts   (touch controls at 390x844)
@@ -12,7 +16,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { requireLocalPlaytest } from './autobuild/safety';
 import { grandPrixTrack } from '../src/shared/circuits';
-import { BLACKJACK } from '../src/experiences/casino/layout';
+import { ROOM } from '../src/shared/model';
 
 const out = process.argv[2] ?? '/tmp/toyboxes-exp';
 const base = process.argv[3] ?? 'http://localhost:5207/';
@@ -35,7 +39,7 @@ for (const p of pages) {
   const r = await api('/api/pages', { roomId, text: p.text, sketch: p.sketch }, { 'x-room-token': claim.json.token });
   pageIds.push(r.json.page.id);
 }
-// Publish the kart circuit for page 1 and a casino for page 2.
+// Publish the kart circuit for page 1 and keep room 1's saved casino area for page 2.
 const H = { 'x-toyboxes-admin': '1' };
 const login = await fetch(new URL('/api/admin', base), { method: 'POST', headers: { 'content-type': 'application/json', ...H }, body: JSON.stringify({ action: 'login', password: process.env.ADMIN_PASSWORD ?? 'toyboxes-dev' }) });
 const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];
@@ -49,7 +53,17 @@ const content = {
   exhibits: [],
 };
 const saved = await api('/api/admin', { action: 'saveContent', roomId, content }, { ...H, cookie });
-if (saved.status !== 200) throw new Error(`publish failed ${JSON.stringify(saved.json)}`);
+if (saved.status !== 200) throw new Error(`A room that still has the casino area should save: ${JSON.stringify(saved.json)}`);
+// Visitors never get the casino area, its boards or its API.
+const visible = await api(`/api/room?id=${roomId}`);
+const areaIds = (visible.json.room.content.areas as { id: string }[]).map((a) => a.id);
+if (areaIds.join() !== 'kart') throw new Error(`Only the kart track should show, not ${areaIds.join()}`);
+const board = await api(`/api/scores?roomId=${roomId}&areaId=casino`);
+if (board.status !== 404) throw new Error(`The casino board answered ${board.status}`);
+const casinoApi = await fetch(new URL('/api/casino', base), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'refill', roomId, areaId: 'casino' }) });
+if (casinoApi.status !== 404) throw new Error(`The casino API answered ${casinoApi.status}`);
+const spin = await api('/api/scores', { action: 'spin', roomId, areaId: 'casino', browserId: 'exp-player-browser-000001', name: 'Racer', bet: 10 });
+if (spin.status !== 400) throw new Error(`The old spin action answered ${spin.status}`);
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const phone = process.env.PHONE === '1';
@@ -62,19 +76,6 @@ page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed t
 let shot = 0;
 /** Interact and kick with the on-screen buttons on a phone, keys elsewhere. */
 const act = (what: 'interact' | 'kick') => (phone ? page.locator(what === 'interact' ? '.tbtn-action' : '.tbtn-kick').tap() : page.keyboard.press(what === 'interact' ? 'KeyE' : 'KeyF'));
-async function forward(ms: number) {
-  if (!phone) {
-    await page.keyboard.down('KeyW');
-    await page.waitForTimeout(ms);
-    await page.keyboard.up('KeyW');
-    return;
-  }
-  const cdp = await ctx.newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: 700, id: 9 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 92, y: 640, id: 9 }] });
-  await page.waitForTimeout(ms);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-}
 const snap = async (n: string) => {
   shot++;
   await page.screenshot({ path: join(out, `${String(shot).padStart(2, '0')}-${n}.png`) });
@@ -96,7 +97,9 @@ await page.goto(new URL(`/?room=${roomId}`, base).toString());
 await page.waitForSelector('body.ready');
 await until((s) => s.space === 'room', 'the room');
 await page.waitForTimeout(800);
-await snap('room-with-two-doors');
+await snap('room-with-the-kart-door');
+const doors = (await dbg<{ areaDoors: { name: string }[] }>('spots')).areaDoors.map((d) => d.name);
+if (doors.join() !== 'Kart track') throw new Error(`The room should have only the kart door, not ${doors.join()}`);
 
 // ---- Kart track: just a visit here; scripts/karttest.ts plays the Toybox Grand Prix in full.
 const spots = await dbg<{ areaDoors: { x: number; z: number; name: string }[] }>('spots');
@@ -120,139 +123,15 @@ if (phone) await page.getByRole('button', { name: /Back to Randroid/ }).tap();
 else await page.getByRole('button', { name: /Back to Randroid/ }).click();
 await until((s) => s.space === 'room', 'back in the room');
 
-// ---- Casino
-const spots2 = await dbg<{ areaDoors: { x: number; z: number; name: string }[] }>('spots');
-const casinoDoor = spots2.areaDoors.find((d) => d.name === 'Casino')!;
-await dbg('teleport', casinoDoor.x, casinoDoor.z + 0.3, Math.PI);
-await page.waitForTimeout(300);
-await act('interact');
-await until((s) => s.space === 'area', 'the casino');
-await page.waitForTimeout(1500);
-await snap('casino-arrival');
-type CExp = {
-  spots: Record<string, { x: number; z: number; yaw: number }>;
-  stats: { balance: number; spins: number; spent: number; earned: number; refillCredits: number } | null;
-  introShown: boolean;
-  bet: number;
-  slot: { spinning: boolean; spins: number; shownStops: number[]; lastServerStops: number[] | null };
-  ceremony: unknown;
-  roulette: { spinning: boolean; lastPocket: number | null; shownPocket: number | null };
-  blackjack: { busy: boolean; view: { phase: string } | null };
-};
-const cexp = () => dbg<CExp>('experience');
-const addsUp = (c: CExp) => !!c.stats && c.stats.balance === 1000 + c.stats.refillCredits + c.stats.earned - c.stats.spent;
-const tap = async (selector: string) => {
-  const b = page.locator(selector).filter({ visible: true }).first();
-  if (phone) await b.tap();
-  else await b.click();
-  await page.waitForTimeout(200);
-};
-const cardOpen = () => page.evaluate(() => !!document.querySelector('.modal.in'));
-// The how to play card on the first visit.
-for (let i = 0; i < 60 && !(await cardOpen()); i++) await page.waitForTimeout(100);
-if (!(await cardOpen())) throw new Error('No how to play card on the first casino visit');
-await tap('.modal.in .btn.primary');
-let c = await cexp();
-await dbg('teleport', c.spots.lever.x, c.spots.lever.z, Math.PI);
-await page.waitForTimeout(400);
-await until((s) => String(s.prompt).startsWith('Pull the lever'), 'spin prompt');
-await act('kick'); // change bet
-await page.waitForTimeout(200);
-console.log('bet now', (await cexp()).bet);
-for (let i = 0; i < 3; i++) {
-  await until((s) => String(s.prompt).startsWith('Pull the lever'), 'the lever');
-  await act('interact');
-  await page.waitForTimeout(500);
-  if (i === 0) await snap('reels-spinning');
-  const end = Date.now() + 30000;
-  while (Date.now() < end) {
-    c = await cexp();
-    if (!c.slot.spinning && !c.ceremony && c.slot.spins === i + 1) break;
-    await page.waitForTimeout(200);
-  }
-}
-await page.waitForTimeout(400);
-await snap('reels-landed');
-c = await cexp();
-console.log('casino stats', JSON.stringify(c.stats), 'reels', c.slot.shownStops);
-if (!c.stats || c.stats.spins !== 3) throw new Error('Spins were not recorded');
-if (JSON.stringify(c.slot.shownStops) !== JSON.stringify(c.slot.lastServerStops)) throw new Error('The reels do not show the server\'s spin');
-if (!addsUp(c)) throw new Error('Credits do not add up');
-// Roulette: bet on red and spin.
-await dbg('teleport', c.spots.roulette.x, c.spots.roulette.z, Math.PI);
-await page.waitForTimeout(300);
-await until((s) => s.prompt === 'Play roulette', 'roulette prompt');
-await act('interact');
-await page.waitForSelector('.rl-board');
-await page.waitForTimeout(400);
-await tap('.rl-cell[data-key="red"]');
-await tap('.gp-panel .gp-actions .btn.primary');
-await page.waitForTimeout(1500);
-await snap('roulette-spinning');
-for (let end = Date.now() + 30000; Date.now() < end; await page.waitForTimeout(200)) {
-  const r = (await cexp()).roulette;
-  if (r.lastPocket !== null && !r.spinning) break;
-}
-const rl = (await cexp()).roulette;
-if (rl.shownPocket !== rl.lastPocket) throw new Error(`Roulette shows ${rl.shownPocket}, the server said ${rl.lastPocket}`);
-console.log('roulette:', await page.locator('.modal.in .gp-status').first().textContent());
-await snap('roulette-result');
-await tap('.modal.in button:text-is("Done")');
-await page.waitForTimeout(300);
-// Walk straight at the blackjack table: you stop at its rim instead of sinking into it.
-const bjTable = BLACKJACK;
-await dbg('teleport', bjTable.x, bjTable.z + bjTable.r + 1.4, Math.PI);
-await page.waitForTimeout(300);
-let gap = Infinity;
-const walking = forward(1400);
-for (let i = 0; i < 24; i++) {
-  const st = await state();
-  gap = Math.min(gap, Math.hypot(st.x - bjTable.x, st.z - bjTable.z) - bjTable.r);
-  await page.waitForTimeout(50);
-}
-await walking;
-console.log('closest to the blackjack table rim', gap.toFixed(2), 'm');
-if (gap < 0.2) throw new Error(`Walked into the blackjack table: ${gap.toFixed(2)} m from its rim`);
-if (gap > 0.7) throw new Error(`Never reached the blackjack table: ${gap.toFixed(2)} m from its rim`);
-// Blackjack: deal, then stand until the hand ends.
-await dbg('teleport', c.spots.blackjack.x, c.spots.blackjack.z, Math.PI);
-await page.waitForTimeout(300);
-await until((s) => String(s.prompt).includes('blackjack'), 'blackjack prompt');
-await act('interact');
-await page.waitForSelector('.bj-table');
-await page.waitForTimeout(400);
-await tap('.gp-panel .gp-actions .btn.primary');
-for (let i = 0; i < 12; i++) {
-  await page.waitForTimeout(500);
-  const b = (await cexp()).blackjack;
-  if (b.busy) continue;
-  if (b.view?.phase !== 'player') break;
-  await snap('blackjack-hand');
-  await tap('.gp-panel .gp-actions .btn:text-is("Stand")');
-}
-const bjStatus = (await cardOpen()) ? await page.locator('.modal.in .gp-status').first().textContent() : '(closed for a rank up)';
-console.log('blackjack:', bjStatus);
-if ((await cexp()).blackjack.view?.phase !== 'done') throw new Error(`Hand did not settle: ${bjStatus}`);
-await snap('blackjack-result');
-if (await cardOpen()) await tap('.modal.in button:text-is("Done")');
-await page.waitForTimeout(300);
-c = await cexp();
-if (!addsUp(c)) throw new Error('Credits do not add up after table games');
-// The Captain's Logbook: your credits over time.
-// A newly earned rank starts its camera after the stamp reveal. Wait for
-// both the queued stamps and the camera, so E opens the book instead of
-// being consumed by the promotion or the promotion closing the book.
-await page.waitForFunction(() => {
-  const c = (window as unknown as G).toyboxes.debug.experience();
-  return c && !c.stamping && !c.cinematic;
-});
-await dbg('teleport', c.spots.logbook.x, c.spots.logbook.z, c.spots.logbook.yaw);
-await page.waitForTimeout(300);
-await until((s) => String(s.prompt).includes('Logbook'), 'logbook prompt');
-await act('interact');
-await page.waitForSelector('.lb-tabs');
-await page.waitForTimeout(400);
-await snap('logbook');
+// ---- A spot saved inside the casino lands at the room's door instead.
+await page.evaluate((roomId) => localStorage.setItem('toyboxes.return', JSON.stringify({ space: 'area', roomId, areaId: 'casino', x: 9, z: -24, yaw: 0, at: Date.now() })), roomId);
+await page.goto(new URL('/', base).toString());
+await page.waitForSelector('body.ready');
+await until((s) => s.space === 'room' && s.room === roomId, 'the room from a spot saved in the casino');
+await page.waitForTimeout(800);
+const landed = await state();
+if (Math.abs(landed.x) > ROOM.halfW || Math.abs(landed.z) > ROOM.halfD) throw new Error(`Landed outside the room at ${landed.x.toFixed(1)}, ${landed.z.toFixed(1)}`);
+await snap('back-from-the-casino-spot');
 
 if (errors.length) {
   console.log('ERRORS', errors);
