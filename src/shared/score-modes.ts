@@ -42,7 +42,6 @@ export const MAX_LOG = 24_000;
 /** Every world's boards, by experience kind. */
 export const SCORE_MODES: Record<Experience['kind'], ScoreMode[]> = {
   kart: [],
-  casino: [],
   galaxy: [
     { id: 'ring', label: 'Ring run', better: 'lower', unit: 'ms', min: ringMinMs(), max: 10 * 60_000, ticket: { minMs: Math.floor(ringMinMs() * 0.8) }, fromLog: ringFromLog },
     { id: 'storm', label: 'Rock rain', better: 'higher', unit: 'points', min: 0, max: stormTotal() },

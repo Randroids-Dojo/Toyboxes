@@ -1,4 +1,4 @@
-// Shared bits for built experiences (kart track, casino): what they get from
+// Shared bits for built experiences (kart track, galaxy and the rest): what they get from
 // the game, time formatting and small canvas helpers.
 
 import * as THREE from 'three';
@@ -58,10 +58,6 @@ export function formatLap(ms: number | null | undefined): string {
   const s = Math.floor(total / 100) % 60;
   const m = Math.floor(total / 6000);
   return `${m}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
-}
-
-export function formatCredits(n: number): string {
-  return Math.round(n).toLocaleString('en-US');
 }
 
 export function ordinal(n: number): string {

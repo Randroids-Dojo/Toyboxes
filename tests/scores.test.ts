@@ -4,7 +4,6 @@ import roomApi from '../api/room.js';
 import scoresApi from '../api/scores.js';
 import { browserKey } from '../server/crypto.js';
 import { MemoryStore, setStore } from '../server/store.js';
-import { START_CREDITS, expectedReturn, freshStats } from '../src/shared/slots';
 import { minLapMs, trackFromSketch, trackProblem } from '../src/shared/track';
 
 async function call(handler: any, c: { method?: string; query?: Record<string, string>; body?: unknown; headers?: Record<string, string> } = {}) {
@@ -49,8 +48,8 @@ beforeEach(async () => {
     rev: 0,
     areas: [
       { id: 'kart', name: 'Kart track', theme: { wall: 0, floor: 0, trim: 0 }, props: [], published: true, experience: { kind: 'kart', track, laps: 3 }, pages: [] },
+      // Room 1 keeps the area of the casino taken out of the town on 2026-12-14.
       { id: 'casino', name: 'Casino', theme: { wall: 0, floor: 0, trim: 0 }, props: [], published: true, experience: { kind: 'casino' } },
-      { id: 'closed', name: 'Closed', theme: { wall: 0, floor: 0, trim: 0 }, props: [], published: false, experience: { kind: 'casino' } },
     ],
     exhibits: [],
   };
@@ -58,7 +57,7 @@ beforeEach(async () => {
   expect(saved.status).toBe(200);
 });
 
-describe('tracks and slots', () => {
+describe('tracks', () => {
   it('a drawn loop becomes a raceable track', () => {
     expect(track.length / 2).toBeGreaterThan(50);
     expect(trackProblem(track)).toBeNull();
@@ -72,13 +71,6 @@ describe('tracks and slots', () => {
     }
     const t = trackFromSketch([{ c: 0, w: 1, p }]);
     expect(t && trackProblem(t)).toBeTruthy();
-  });
-
-  it('the machine returns a little under what it takes, and pays often', () => {
-    const { rtp, hitRate } = expectedReturn();
-    expect(rtp).toBeGreaterThan(0.9);
-    expect(rtp).toBeLessThan(0.99);
-    expect(hitRate).toBeGreaterThan(0.3);
   });
 });
 
@@ -112,57 +104,49 @@ describe('laps', () => {
   });
 });
 
-describe('casino', () => {
-  const spinOnce = (bet: number, who = alice) => call(scoresApi, { method: 'POST', body: { action: 'spin', roomId, areaId: 'casino', browserId: who, name: 'Alice', bet } });
+describe('the removed casino', () => {
+  const H = () => ({ 'x-toyboxes-admin': '1', cookie: adminCookie });
 
-  it('every spin charges the bet, pays by the table and keeps totals straight', async () => {
-    let last: any;
-    for (let i = 0; i < 25; i++) {
-      last = await spinOnce(10);
-      expect(last.status).toBe(200);
-      expect(last.body.stops).toHaveLength(3);
+  it('stays saved in the room but visitors never see it', async () => {
+    const room = await call(roomApi, { query: { id: roomId } });
+    expect(room.body.room.content.areas.map((a: { id: string }) => a.id)).toEqual(['kart']);
+    const detail = await call(adminApi, { query: { view: 'room', id: roomId }, headers: H() });
+    expect(detail.body.content.areas.map((a: { id: string }) => a.id)).toEqual(['kart', 'casino']);
+  });
+
+  it('has no board and refuses its old actions', async () => {
+    expect((await call(scoresApi, { query: { roomId, areaId: 'casino' } })).status).toBe(404);
+    for (const body of [
+      { action: 'spin', roomId, areaId: 'casino', browserId: alice, name: 'Alice', bet: 10 },
+      { action: 'refill', roomId, areaId: 'casino', browserId: alice, name: 'Alice' },
+      { action: 'roulette', roomId, areaId: 'casino', browserId: alice, name: 'Alice', bet: 10, pick: { type: 'red' } },
+      { action: 'blackjack', roomId, areaId: 'casino', browserId: alice, name: 'Alice', move: 'deal', bet: 10 },
+    ]) {
+      expect((await call(scoresApi, { method: 'POST', body })).status).toBe(400);
     }
-    const s = last.body.stats;
-    expect(s.spins).toBe(25);
-    expect(s.spent).toBe(250);
-    expect(s.balance).toBe(START_CREDITS - s.spent + s.earned);
-    expect(s.history.length).toBe(26);
-    expect(s.history[s.history.length - 1][1]).toBe(s.balance);
   });
 
-  it('refuses odd bets, bets over the balance and early refills', async () => {
-    expect((await spinOnce(7)).status).toBe(400);
-    const refillNow = () => call(scoresApi, { method: 'POST', body: { action: 'refill', roomId, areaId: 'casino', browserId: alice, name: 'Alice' } });
-    expect((await refillNow()).body.code).toBe('not_broke');
-    // Put Alice nearly out of credits.
+  it('clearing its scores leaves the saved credits in storage', async () => {
     const key = `casino:${roomId}:casino:${browserKey(alice)}`;
-    await store.set(key, { ...freshStats(Date.now()), rev: 1, balance: 30 });
-    const tooBig = await spinOnce(50);
-    expect(tooBig.status).toBe(400);
-    expect(tooBig.body.code).toBe('broke');
-    expect((await spinOnce(25)).status).toBe(200);
-    await store.set(key, { ...freshStats(Date.now()), rev: 9, balance: 5 });
-    expect((await spinOnce(10)).body.code).toBe('broke');
-    const ok = await refillNow();
-    expect(ok.status).toBe(200);
-    expect(ok.body.stats.balance).toBe(START_CREDITS);
-    expect(ok.body.stats.refills).toBe(1);
+    await store.set(key, { rev: 3, balance: 1234 });
+    const r = await call(adminApi, { method: 'POST', body: { action: 'clearScores', roomId, areaId: 'casino' }, headers: H() });
+    expect(r.status).toBe(200);
+    expect(await store.get(key)).toEqual({ rev: 3, balance: 1234 });
   });
 
-  it('ranks players by balance and hides closed casinos', async () => {
-    await spinOnce(10, alice);
-    await spinOnce(10, bob);
-    const b = await call(scoresApi, { query: { roomId, areaId: 'casino' } });
-    expect(b.body.board).toHaveLength(2);
-    expect(b.body.board[0].value).toBeGreaterThanOrEqual(b.body.board[1].value);
-    const closed = await call(scoresApi, { method: 'POST', body: { action: 'spin', roomId, areaId: 'closed', browserId: alice, name: 'Alice', bet: 10 } });
-    expect(closed.status).toBe(404);
+  it('still refuses a world nobody has heard of', async () => {
+    const content = {
+      rev: 1,
+      areas: [{ id: 'odd', name: 'Odd', theme: { wall: 0, floor: 0, trim: 0 }, props: [], published: true, experience: { kind: 'bowling' } }],
+      exhibits: [],
+    };
+    expect((await call(adminApi, { method: 'POST', body: { action: 'saveContent', roomId, content }, headers: H() })).status).toBe(400);
   });
 });
 
 describe('black hole galaxy', () => {
   beforeEach(async () => {
-    // Swap the casino for a galaxy so the room stays within three areas.
+    // The galaxy on its own, in place of the kart track and the casino area.
     const content = {
       rev: 1,
       areas: [{ id: 'galaxy', name: 'Black hole galaxy', theme: { wall: 0, floor: 0, trim: 0 }, props: [], published: true, experience: { kind: 'galaxy' } }],

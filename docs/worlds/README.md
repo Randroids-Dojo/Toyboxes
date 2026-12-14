@@ -5,10 +5,13 @@ Each inner area was rebuilt as its own game in October 2026, after the creator a
 | World | Room and area | Code | Playtest | Design |
 | --- | --- | --- | --- | --- |
 | Toybox Grand Prix | Room 1, `kart-track` | `src/experiences/kart/`, `src/shared/kart/`, `server/kart.ts` | `scripts/karttest.ts` | [kart.md](kart.md) |
-| The Golden Paddle | Room 1, `casino` | `src/experiences/casino/`, `src/shared/casino/`, `server/casino.ts` | `scripts/casinotest.ts` | [casino.md](casino.md) |
 | Little Puffington | Room 2, `puff-challenge` | `src/experiences/fart/`, `src/shared/fart/` | `scripts/farttest.ts` | [fart.md](fart.md) |
 | Club Nova | Room 11, `neon-party` | `src/experiences/neon/`, `src/shared/neon/` | `scripts/neontest.ts` | [neon.md](neon.md) |
 | Black hole bloom | Room 12, `black-hole-galaxy` | `src/experiences/galaxy/`, `src/shared/galaxy-rules.ts` | `scripts/galaxytest.ts` | [galaxy.md](galaxy.md) |
+
+## Removed
+
+- **The Golden Paddle** (room 1, `casino`), a riverboat casino with play credits, was taken out of the town on 2026-12-14 by the catalog council's ruling (Growth-Memory `councils/toyboxes-outgrown-library/decision.md`). Toyboxes is the all-ages label, the casino sat one click from the Keepsies arcade, and it clashed with Keepsies' "no simulated gambling" store rating answers. It was removed, not moved to another label. Room 1 keeps its saved area and players' saved credits stay in storage, but `publishedContent` hides any area of a removed world (`REMOVED_KINDS` in `src/shared/model.ts`), so it has no door and no way in. Its design, code and tests are in the history before that date.
 
 Every world shares the kit in `src/experiences/kit/` (see "Building a world" in `AGENTS.md`) and loads as its own chunk the first time someone enters it. Each playtest runs on desktop and with `PHONE=1`, `PAD=1` and `REMOTE=1`.
 
@@ -17,7 +20,6 @@ Every world shares the kit in `src/experiences/kit/` (see "Building a world" in 
 These were planned but cut or deferred. They are the obvious next steps for each world.
 
 - **Black hole bloom:** the keepers wall and a daily storm (both need new server logic), the star garden island and a tiny planet shader.
-- **The Golden Paddle:** passes and a daily free spin were dropped in review. Dates are local to the player.
 - **Club Nova:** no daily remix. Wide timing assist runs save local bests only and stay off the boards.
 - **Toybox Grand Prix:** shared boards take time trial laps only. Races keep personal bests on the device.
 

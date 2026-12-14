@@ -8,6 +8,7 @@ import * as admin from '../server/admin.js';
 import { clientIp, parseBody, parseQuery, route } from '../server/http.js';
 import { clearScores } from '../server/scores.js';
 import * as s from '../server/schemas.js';
+import type { RoomContent } from '../src/shared/model.js';
 
 const actions = z.discriminatedUnion('action', [
   z.object({ action: z.literal('login'), password: z.string().max(200) }),
@@ -76,7 +77,8 @@ export default route({
       case 'revertPage':
         return admin.revertPage(b.roomId, b.pageId, b.index);
       case 'saveContent':
-        return admin.saveContent(b.roomId, b.content);
+        // A removed world's area may come back as saved; contentProblem keeps it and visitors never see it.
+        return admin.saveContent(b.roomId, b.content as RoomContent);
       case 'clearScores':
         return clearScores(b.roomId, b.areaId);
     }

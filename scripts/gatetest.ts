@@ -1,8 +1,8 @@
-// Themed world doors in a room: claims two local rooms that hold all five
+// Themed world doors in a room: claims two local rooms that hold all four
 // worlds plus a plain area, then looks at every door by day and night, from
 // the middle of the room and up close. Fails on page errors or shader errors,
-// checks the tyre stacks and rope posts block the player, and prints the
-// room's draw calls per graphics tier.
+// checks the tyre stacks block the player, and prints the room's draw calls
+// per graphics tier.
 //
 //   TOYBOXES_BASE=http://localhost:5207/ npx tsx scripts/gatetest.ts
 
@@ -23,7 +23,7 @@ const api = async (path: string, body?: unknown, headers: Record<string, string>
   return { data, headers: r.headers };
 };
 
-const NAMES: Record<string, string> = { kart: 'Kart track', casino: 'Casino', galaxy: 'Black hole galaxy', fart: 'Fart simulator', neon: 'Neon space party', plain: 'Toy room' };
+const NAMES: Record<string, string> = { kart: 'Kart track', galaxy: 'Black hole galaxy', fart: 'Fart simulator', neon: 'Neon space party', plain: 'Toy room' };
 const H = { 'x-toyboxes-admin': '1' };
 const login = await api('/api/admin', { action: 'login', password: 'toyboxes-dev' }, H);
 const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];
@@ -47,7 +47,8 @@ async function claimRoom(kinds: string[], n: number): Promise<string> {
   return roomId;
 }
 
-const rooms = [await claimRoom(['kart', 'casino', 'galaxy'], 1), await claimRoom(['fart', 'neon', 'plain'], 2)];
+const kinds = [['kart', 'galaxy', 'fart'], ['neon', 'plain']];
+const rooms = [await claimRoom(kinds[0], 1), await claimRoom(kinds[1], 2)];
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errors: string[] = [];
 
@@ -69,7 +70,7 @@ for (const [r, roomId] of rooms.entries()) {
     await page.waitForTimeout(1200);
     const dbg = <T = any>(f: string, ...a: unknown[]) => page.evaluate(([f, a]) => (window as any).toyboxes.debug[f as string](...(a as unknown[])), [f, a] as const) as Promise<T>;
     const spots = await dbg<{ areaDoors: { x: number; z: number; name: string }[] }>('spots');
-    if (spots.areaDoors.length !== 3) throw new Error(`Room ${r + 1} should have 3 doors, has ${spots.areaDoors.length}`);
+    if (spots.areaDoors.length !== kinds[r].length) throw new Error(`Room ${r + 1} should have ${kinds[r].length} doors, has ${spots.areaDoors.length}`);
     await dbg('teleport', 0, 3.2, Math.PI);
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${out}/room${r + 1}-${time}.png` });
@@ -88,11 +89,10 @@ for (const [r, roomId] of rooms.entries()) {
       await page.screenshot({ path: `${out}/room${r + 1}-${time}-${d.name.toLowerCase().replace(/\s+/g, '-')}.png` });
     }
     if (time === 'day') {
-      // Walk straight at a tyre stack or rope post: the player must stop in front of it.
-      const kartOrCasino = spots.areaDoors.filter((d) => d.name === NAMES.kart || d.name === NAMES.casino);
-      for (const d of kartOrCasino) {
+      // Walk straight at a tyre stack: the player must stop in front of it.
+      for (const d of spots.areaDoors.filter((d) => d.name === NAMES.kart)) {
         const postX = d.x + 0.8;
-        const postZ = d.name === NAMES.kart ? d.z - 1.1 + 0.66 : d.z - 1.1 + 1.25;
+        const postZ = d.z - 1.1 + 0.66;
         await dbg('teleport', postX, postZ + 1.6, Math.PI);
         await page.waitForTimeout(300);
         await page.keyboard.down('KeyW');

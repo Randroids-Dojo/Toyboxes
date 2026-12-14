@@ -1,4 +1,4 @@
-// Best laps on kart tracks and play credits in casinos.
+// Best laps on kart tracks and results on the other worlds' boards.
 //
 // Keys (under keyPrefix()):
 //   lap:<roomId>:<areaId>          sorted set, browser key -> best lap ms
@@ -7,15 +7,12 @@
 //   scorename:<bk>                 the name boards show for that browser
 //
 // Players are anonymous browsers, so scores follow the browser's current
-// name. The casino lives in server/casino.ts; its first actions (spin,
-// refill, roulette, blackjack) are re-exported here for older browser tabs.
+// name.
 
 import { randomBytes } from 'node:crypto';
 import { EMPTY_CONTENT, GALAXY_MAX_SCORE, cleanName, publishedContent, type Area, type RoomContent } from '../src/shared/model.js';
-import type { RouletteBet } from '../src/shared/casino-games.js';
 import { minLapMs } from '../src/shared/track.js';
 import { MAX_LOG, SCORE_MODES, beats, scoreMode, scoreProblem } from '../src/shared/score-modes.js';
-import { clearCasino, legacyBlackjack, legacyBoard, legacyRoulette, legacySpin, refill as casinoRefill } from './casino.js';
 import { browserKey } from './crypto.js';
 import { kartKeys } from './kart.js';
 import { ApiError, limit } from './http.js';
@@ -30,7 +27,7 @@ export interface BoardRow {
   you: boolean;
 }
 
-async function experienceArea(roomId: string, areaId: string, kind: 'kart' | 'casino' | 'galaxy'): Promise<Area> {
+async function experienceArea(roomId: string, areaId: string, kind: 'kart' | 'galaxy'): Promise<Area> {
   await loadRoom(roomId);
   const content = (await getStore().get<RoomContent>(`content:${roomId}`)) ?? EMPTY_CONTENT;
   const area = publishedContent(content).areas.find((a) => a.id === areaId);
@@ -68,7 +65,7 @@ export async function board(roomId: string, areaId: string, browserId: string | 
     const best = me ? await store.zscore(z, me) : null;
     return { kind: 'kart' as const, board: top, best };
   }
-  return legacyBoard(roomId, areaId, browserId);
+  throw new ApiError(404, 'no_area', 'Nothing to score here');
 }
 
 export async function recordLap(roomId: string, areaId: string, browserId: string, name: string, ms: number) {
@@ -185,12 +182,6 @@ export async function modeBoards(roomId: string, areaId: string, modeIds: string
   return { kind: 'modes' as const, boards };
 }
 
-// The first casino's actions, kept for browser tabs opened before the boat.
-export const spin = (roomId: string, areaId: string, browserId: string, name: string, bet: number) => legacySpin({ roomId, areaId, browserId, name }, bet);
-export const refill = (roomId: string, areaId: string, browserId: string, name: string) => casinoRefill({ roomId, areaId, browserId, name }).then((r) => ({ stats: r.stats }));
-export const roulette = (roomId: string, areaId: string, browserId: string, name: string, bet: number, pick: RouletteBet) => legacyRoulette({ roomId, areaId, browserId, name }, bet, pick);
-export const blackjack = (roomId: string, areaId: string, browserId: string, name: string, move: 'deal' | 'hit' | 'stand' | 'double', bet?: number) => legacyBlackjack({ roomId, areaId, browserId, name }, move, bet);
-
 /** Boards show this browser under its new name. */
 export async function renameScores(browserId: string, name: string) {
   const clean = cleanName(name);
@@ -199,10 +190,9 @@ export async function renameScores(browserId: string, name: string) {
   return { ok: true };
 }
 
-/** Creator tool: wipe a track's laps or a casino's credits. */
+/** Creator tool: wipe a world's boards. */
 export async function clearScores(roomId: string, areaId: string) {
   const store = getStore();
-  await clearCasino(roomId, areaId);
   const modes = [...new Set(Object.values(SCORE_MODES).flatMap((list) => list.map((m) => m.id)))];
   await store.del(
     `lap:${roomId}:${areaId}`,
