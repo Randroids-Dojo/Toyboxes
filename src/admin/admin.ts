@@ -790,7 +790,7 @@ function renderMap(exhibits: Exhibit[], area: Area | undefined): HTMLCanvasEleme
       content!.areas.forEach((a, i) => {
         const dx = areaDoorX(i);
         if (dx === undefined) return;
-        g.fillStyle = a.published ? TRIM_COLORS[a.theme.trim] : 'rgba(43,35,64,0.3)';
+        g.fillStyle = a.published && !removedWorld(a) ? TRIM_COLORS[a.theme.trim] : 'rgba(43,35,64,0.3)';
         g.fillRect(X(dx - 0.75), Z(-ROOM.halfD) - 0.15 * s, 1.5 * s, 0.4 * s);
         g.fillStyle = '#2b2340';
         g.fillText(a.name, X(dx), Z(-ROOM.halfD) + 0.8 * s);
